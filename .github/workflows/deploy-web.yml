@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: deploy-web-production
   cancel-in-progress: false
@@ -43,7 +46,22 @@ jobs:
           rm -f build/tasks/_webApp_buildWasmJsAppWasmJsRelease/_redirects
           npx --yes wrangler@4 deploy
 
-      - name: Sync static Wasm bundle to origin server
+      - name: Publish Wasm static bundle to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tar -C build/tasks/_webApp_buildWasmJsAppWasmJsRelease -czf /tmp/tangyuan-web.tar.gz .
+          ls -lh /tmp/tangyuan-web.tar.gz
+          if gh release view web-latest >/dev/null 2>&1; then
+            gh release upload web-latest /tmp/tangyuan-web.tar.gz --clobber
+          else
+            gh release create web-latest /tmp/tangyuan-web.tar.gz \
+              --title "Web Wasm Latest" \
+              --notes "Latest Release Wasm static bundle for Tangyuan frontend."
+          fi
+
+      - name: Pull static Wasm bundle on origin server via local proxy
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -75,24 +93,25 @@ jobs:
           EOF
           chmod 600 ~/.ssh/config
 
-          tar -C build/tasks/_webApp_buildWasmJsAppWasmJsRelease -czf /tmp/tangyuan-web.tar.gz .
-          remote_tmp="/tmp/tangyuan-web-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          scp /tmp/tangyuan-web.tar.gz "deploy-target:${remote_tmp}.tar.gz"
+          ASSET_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/web-latest/tangyuan-web.tar.gz"
           ssh deploy-target "sudo bash -s" <<REMOTE_EOF
           set -euo pipefail
           SITE_ROOT="/opt/1panel/apps/openresty/openresty/www/sites/ty.qingshuige.ink/index"
           STAGE_DIR="/opt/1panel/apps/openresty/openresty/www/sites/ty.qingshuige.ink/index_next"
           OLD_DIR="/opt/1panel/apps/openresty/openresty/www/sites/ty.qingshuige.ink/index_prev"
-          rm -rf "\$STAGE_DIR" "\$OLD_DIR"
+          TMP_TAR="/tmp/tangyuan-web-pull.tar.gz"
+          rm -rf "\$STAGE_DIR" "\$OLD_DIR" "\$TMP_TAR" /tmp/tangyuan-web-*.tar.gz
+          curl -x http://127.0.0.1:7890 -fsSL --retry 3 --connect-timeout 15 --max-time 120 -o "\$TMP_TAR" "${ASSET_URL}"
+          ls -lh "\$TMP_TAR"
           mkdir -p "\$STAGE_DIR"
-          tar -xzf "${remote_tmp}.tar.gz" -C "\$STAGE_DIR"
+          tar -xzf "\$TMP_TAR" -C "\$STAGE_DIR"
           chown -R root:root "\$STAGE_DIR"
           chmod -R a+rX "\$STAGE_DIR"
           if [ -d "\$SITE_ROOT" ]; then
             mv "\$SITE_ROOT" "\$OLD_DIR"
           fi
           mv "\$STAGE_DIR" "\$SITE_ROOT"
-          rm -rf "\$OLD_DIR" "${remote_tmp}.tar.gz"
+          rm -rf "\$OLD_DIR" "\$TMP_TAR"
           ls -lh "\$SITE_ROOT" | head -n 20
           REMOTE_EOF
-          rm -f ~/.ssh/id_ed25519 /tmp/tangyuan-web.tar.gz
+          rm -f ~/.ssh/id_ed25519
