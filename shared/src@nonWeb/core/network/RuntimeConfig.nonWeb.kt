@@ -2,7 +2,7 @@ package ink.qingshuige.tangyuan.core.network
 
 private const val KEY_API_BASE_URL = "api_base_url_override"
 
-internal actual fun resolveDefaultApiBaseUrl(): String = "http://localhost:5254"
+internal actual fun resolveDefaultApiBaseUrl(): String = "https://ty.qingshuige.ink"
 
 internal actual fun readSavedApiBaseUrlOverride(): String? =
     runCatching {
