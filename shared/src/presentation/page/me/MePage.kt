@@ -105,6 +105,7 @@ fun MePage(
     val currentBaseUrl by baseUrlProvider.baseUrl.collectAsStateWithLifecycle()
 
     var showEditProfile by remember { mutableStateOf(false) }
+    var showChangeEmail by remember { mutableStateOf(false) }
     var showChangePassword by remember { mutableStateOf(false) }
     var showAdminSettings by remember { mutableStateOf(false) }
     var showServerConfig by remember { mutableStateOf(false) }
@@ -315,6 +316,14 @@ fun MePage(
                                                 }
                                                 OutlinedButton(onClick = {
                                                     viewModel.clearFeedback()
+                                                    showChangeEmail = true
+                                                }) {
+                                                    Text(
+                                                        if (profile.email.endsWith("@tangyuan.legacy")) "绑定邮箱" else "更换邮箱",
+                                                    )
+                                                }
+                                                OutlinedButton(onClick = {
+                                                    viewModel.clearFeedback()
                                                     showChangePassword = true
                                                 }) {
                                                     Icon(Lucide.KeyRound, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -401,6 +410,18 @@ fun MePage(
             onUploadAvatar = viewModel::uploadAvatar,
             onDismiss = { showEditProfile = false },
             onSave = { req -> viewModel.updateProfile(req) { showEditProfile = false } },
+        )
+    }
+
+    if (showChangeEmail) {
+        ChangeEmailDialog(
+            isLegacyPlaceholder = session.profile?.email?.endsWith("@tangyuan.legacy") == true,
+            isSubmitting = state.isSubmittingAction,
+            errorMessage = state.actionError,
+            onDismiss = { showChangeEmail = false },
+            onSubmit = { email, currentPassword ->
+                viewModel.changeEmail(email, currentPassword) { showChangeEmail = false }
+            },
         )
     }
 
@@ -667,6 +688,76 @@ private fun EditProfileDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSubmitting && !isUploadingAvatar) {
+                Text("取消")
+            }
+        },
+    )
+}
+
+@Composable
+private fun ChangeEmailDialog(
+    isLegacyPlaceholder: Boolean,
+    isSubmitting: Boolean,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onSubmit: (String, String) -> Unit,
+) {
+    var email by remember { mutableStateOf("") }
+    var currentPassword by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        title = { Text(if (isLegacyPlaceholder) "绑定真实邮箱" else "更换邮箱") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (isLegacyPlaceholder) {
+                    Text(
+                        text = "你当前使用的是老账号占位邮箱。绑定真实邮箱后，今后请使用邮箱和密码登录。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it; localError = null },
+                    label = { Text("新邮箱") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    enabled = !isSubmitting,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = currentPassword,
+                    onValueChange = { currentPassword = it; localError = null },
+                    label = { Text("当前密码") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    enabled = !isSubmitting,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                (localError ?: errorMessage)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val cleanEmail = email.trim()
+                    when {
+                        cleanEmail.isEmpty() || !cleanEmail.contains('@') -> localError = "请输入有效的邮箱地址"
+                        currentPassword.isEmpty() -> localError = "请输入当前密码"
+                        else -> onSubmit(cleanEmail, currentPassword)
+                    }
+                },
+                enabled = !isSubmitting,
+            ) {
+                Text(if (isSubmitting) "提交中..." else "确认")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
                 Text("取消")
             }
         },

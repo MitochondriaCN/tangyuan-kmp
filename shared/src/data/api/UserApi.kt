@@ -1,6 +1,7 @@
 package ink.qingshuige.tangyuan.data.api
 
 import ink.qingshuige.tangyuan.core.network.ApiClient
+import ink.qingshuige.tangyuan.data.dto.ChangeEmailRequest
 import ink.qingshuige.tangyuan.data.dto.ChangePasswordRequest
 import ink.qingshuige.tangyuan.data.dto.PublicUserDto
 import ink.qingshuige.tangyuan.data.dto.UpdateProfileRequest
@@ -15,6 +16,9 @@ class UserApi(private val api: ApiClient) {
 
     suspend fun updateMe(request: UpdateProfileRequest): Result<UserProfileDto> =
         api.put("user/me", body = request)
+
+    suspend fun changeEmail(request: ChangeEmailRequest): Result<UserProfileDto> =
+        api.put("user/me/email", body = request)
 
     suspend fun changePassword(request: ChangePasswordRequest): Result<Unit> =
         api.put("user/me/password", body = request)

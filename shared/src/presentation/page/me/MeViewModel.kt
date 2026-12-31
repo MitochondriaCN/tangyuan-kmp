@@ -185,6 +185,28 @@ class MeViewModel(
         }
     }
 
+    fun changeEmail(
+        email: String,
+        currentPassword: String,
+        onSuccess: () -> Unit,
+    ) {
+        viewModelScope.launch {
+            _state.update { it.copy(isSubmittingAction = true, actionError = null, actionMessage = null) }
+            userApi.changeEmail(
+                ink.qingshuige.tangyuan.data.dto.ChangeEmailRequest(email.trim(), currentPassword),
+            ).fold(
+                onSuccess = { updated ->
+                    sessionStore.updateProfileLocally(updated)
+                    _state.update { it.copy(isSubmittingAction = false, actionMessage = "邮箱已更新") }
+                    onSuccess()
+                },
+                onFailure = { err ->
+                    _state.update { it.copy(isSubmittingAction = false, actionError = err.userMessage) }
+                },
+            )
+        }
+    }
+
     fun changePassword(
         currentPassword: String,
         newPassword: String,

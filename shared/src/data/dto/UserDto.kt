@@ -22,6 +22,12 @@ data class UpdateProfileRequest(
 )
 
 @Serializable
+data class ChangeEmailRequest(
+    val email: String,
+    val currentPassword: String,
+)
+
+@Serializable
 data class ChangePasswordRequest(
     val currentPassword: String,
     val newPassword: String,

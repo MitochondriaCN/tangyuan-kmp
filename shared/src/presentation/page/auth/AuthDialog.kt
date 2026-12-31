@@ -73,7 +73,7 @@ fun AuthDialog(
     fun submit() {
         val cleanEmail = email.trim()
         if (cleanEmail.isEmpty()) {
-            errorMessage = "请输入邮箱地址"
+            errorMessage = if (tab == AuthTab.LOGIN) "请输入邮箱或手机号" else "请输入邮箱地址"
             return
         }
         if (password.isEmpty()) {
@@ -151,10 +151,12 @@ fun AuthDialog(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it; errorMessage = null },
-                    label = { Text("邮箱") },
+                    label = { Text(if (tab == AuthTab.LOGIN) "邮箱 / 手机号（老用户）" else "邮箱") },
                     singleLine = true,
                     enabled = !isSubmitting,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (tab == AuthTab.LOGIN) KeyboardType.Text else KeyboardType.Email,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
