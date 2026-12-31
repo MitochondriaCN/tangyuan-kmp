@@ -41,7 +41,7 @@ npx wrangler deploy
 
 ## 后端与对象存储兼容性清单
 
-1. **后端默认地址与 CORS**：生产环境默认连接 `https://ty.qingshuige.ink`（可在 `config.js` 或「我的 → 后端服务连接」中热切换）。若 `ty.qingshuige.ink` 通过 OpenResty 将精确根路径 `location = /` 重定向至 Cloudflare 前端域名，记得在 `TangyuanBackend` 配置 `Cors__AllowedOrigins=https://<你的-CF-前端域名>` 放行跨域请求。
-2. **Cloudflare R2 / S3 CORS**：若后端启用 `ImageStorage__Provider=R2`（`GET /image/{guid}` 会 `302` 重定向至 R2 预签名/CDN 地址），需为 R2 存储桶配置允许前端域名的 `GET` / `HEAD` CORS 规则，否则浏览器 Wasm（Coil3 `fetch`）无法读取跨域重定向后的图片字节流。
+1. **同源路径架构（`/` 前端 + `/api` 后端）**：生产环境默认连接 `https://ty.qingshuige.ink/api`（与前端同源时无 API CORS 问题；仍可通过 `config.js` 或「我的 → 后端服务连接」热切换）。在 OpenResty 中用 `location ^~ /api/` 配合带末尾斜杠的 `proxy_pass http://127.0.0.1:5254/;` 剥离 `/api` 前缀即可，`TangyuanBackend` 无需修改路由。
+2. **Cloudflare R2 / S3 CORS**：若后端启用 `ImageStorage__Provider=R2`（`GET /api/image/{guid}` 会 `302` 重定向至 R2 预签名/CDN 地址），需为 R2 存储桶配置允许 `https://ty.qingshuige.ink` 的 `GET` / `HEAD` CORS 规则，否则浏览器 Wasm（Coil3 `fetch`）无法读取跨域重定向后的图片字节流。
 3. **浏览器要求**：依赖 WebAssembly GC（Chrome 119+、Edge 119+、Firefox 120+、Safari 18.2+）；`index.html` 已内置 WasmGC 探测与 WebGL `WEBGL_debug_renderer_info` 兼容补丁，老旧浏览器会直接展示友好升级提示。
 4. **Safari 兼容性**：`scripts/patch-skiko-safari.mjs` 修复了 WebKit Bug 329421 / CMP-10986 在尾调用 Wasm 导出函数时损坏浮点参数导致的白屏问题。

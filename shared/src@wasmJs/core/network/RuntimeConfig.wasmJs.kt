@@ -21,13 +21,13 @@ private external fun jsConfiguredApiBaseUrl(): String?
     """() => {
         try {
             const loc = globalThis.location;
-            if (!loc) return 'https://ty.qingshuige.ink';
+            if (!loc) return 'https://ty.qingshuige.ink/api';
             const host = (loc.hostname || '').toLowerCase();
             if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
                 return 'http://localhost:5254';
             }
         } catch (_) {}
-        return 'https://ty.qingshuige.ink';
+        return 'https://ty.qingshuige.ink/api';
     }"""
 )
 private external fun jsAutoDetectedApiBaseUrl(): String
