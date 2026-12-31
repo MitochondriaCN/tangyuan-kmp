@@ -1,4 +1,4 @@
-name: Deploy Web to Cloudflare Workers
+name: Deploy Web to Cloudflare Workers & Origin
 
 on:
   push:
@@ -42,3 +42,54 @@ jobs:
         run: |
           rm -f build/tasks/_webApp_buildWasmJsAppWasmJsRelease/_redirects
           npx --yes wrangler@4 deploy
+
+      - name: Sync static Wasm bundle to origin server
+        if: ${{ secrets.DEPLOY_HOST != '' }}
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName $DEPLOY_HOST
+            User $DEPLOY_USER
+            Port $DEPLOY_PORT
+            IdentityFile ~/.ssh/id_ed25519
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 15
+            ServerAliveInterval 30
+            ServerAliveCountMax 6
+          EOF
+          chmod 600 ~/.ssh/config
+
+          tar -C build/tasks/_webApp_buildWasmJsAppWasmJsRelease -czf /tmp/tangyuan-web.tar.gz .
+          remote_tmp="/tmp/tangyuan-web-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          scp /tmp/tangyuan-web.tar.gz "deploy-target:${remote_tmp}.tar.gz"
+          ssh deploy-target "sudo bash -s" <<REMOTE_EOF
+          set -euo pipefail
+          SITE_ROOT="/opt/1panel/apps/openresty/openresty/www/sites/ty.qingshuige.ink/index"
+          STAGE_DIR="/opt/1panel/apps/openresty/openresty/www/sites/ty.qingshuige.ink/index_next"
+          OLD_DIR="/opt/1panel/apps/openresty/openresty/www/sites/ty.qingshuige.ink/index_prev"
+          rm -rf "\$STAGE_DIR" "\$OLD_DIR"
+          mkdir -p "\$STAGE_DIR"
+          tar -xzf "${remote_tmp}.tar.gz" -C "\$STAGE_DIR"
+          chown -R root:root "\$STAGE_DIR"
+          chmod -R a+rX "\$STAGE_DIR"
+          if [ -d "\$SITE_ROOT" ]; then
+            mv "\$SITE_ROOT" "\$OLD_DIR"
+          fi
+          mv "\$STAGE_DIR" "\$SITE_ROOT"
+          rm -rf "\$OLD_DIR" "${remote_tmp}.tar.gz"
+          ls -lh "\$SITE_ROOT" | head -n 20
+          REMOTE_EOF
+          rm -f ~/.ssh/id_ed25519 /tmp/tangyuan-web.tar.gz
