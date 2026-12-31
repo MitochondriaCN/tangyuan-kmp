@@ -1,0 +1,15 @@
+*.iml
+.kotlin
+build/
+dist/
+.DS_Store
+captures
+**/module.xcodeproj/*
+!**/module.xcodeproj/project.pbxproj
+!**/module.xcodeproj/xcshareddata/
+!**/module.xcodeproj/project.xcworkspace/
+**/xcshareddata/WorkspaceSettings.xcsettings
+**/xcshareddata/xcschemes/app.xcscheme
+xcuserdata
+keystore.properties
+.wrangler/

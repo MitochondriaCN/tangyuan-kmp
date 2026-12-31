@@ -1,0 +1,18 @@
+product: android/app
+
+dependencies:
+  - //shared
+  - $libs.androidx.activity.compose
+  - $compose.preview
+  - $compose.uiTooling
+
+settings:
+  compose: enabled
+  android:
+    namespace: ink.qingshuige.tangyuan
+    applicationId: ink.qingshuige.tangyuan
+    compileSdk: 37
+    targetSdk: 35
+    minSdk: 24
+    versionCode: 1
+    versionName: "0.1.0"

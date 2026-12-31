@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>糖原社区 · Tangyuan</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link type="text/css" rel="stylesheet" href="styles.css">
+    <script src="config.js"></script>
+    <script>
+        (function () {
+            const UNMASKED_VENDOR_WEBGL = 0x9245;
+            const UNMASKED_RENDERER_WEBGL = 0x9246;
+            const VENDOR = 0x1F00;
+            const RENDERER = 0x1F01;
+            const debugExtCache = new WeakMap();
+
+            function patchGetParameter(proto) {
+                if (!proto || typeof proto.getParameter !== 'function') return;
+                const originalGetParameter = proto.getParameter;
+                proto.getParameter = function (parameter) {
+                    if (parameter === UNMASKED_VENDOR_WEBGL || parameter === UNMASKED_RENDERER_WEBGL) {
+                        let hasExt = debugExtCache.get(this);
+                        if (hasExt === undefined) {
+                            try {
+                                hasExt = !!this.getExtension('WEBGL_debug_renderer_info');
+                            } catch (_) {
+                                hasExt = false;
+                            }
+                            debugExtCache.set(this, hasExt);
+                        }
+                        if (hasExt) {
+                            const value = originalGetParameter.call(this, parameter);
+                            if (value !== null && value !== undefined) {
+                                return value;
+                            }
+                        }
+                        return originalGetParameter.call(
+                            this,
+                            parameter === UNMASKED_VENDOR_WEBGL ? VENDOR : RENDERER
+                        );
+                    }
+                    return originalGetParameter.call(this, parameter);
+                };
+            }
+
+            if (typeof WebGLRenderingContext !== 'undefined') {
+                patchGetParameter(WebGLRenderingContext.prototype);
+            }
+            if (typeof WebGL2RenderingContext !== 'undefined') {
+                patchGetParameter(WebGL2RenderingContext.prototype);
+            }
+        })();
+    </script>
+</head>
+<body>
+    <div id="ty-splash" class="ty-splash" role="status" aria-live="polite">
+        <div class="ty-card">
+            <svg class="ty-spinner" xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 50 50" role="presentation">
+                <circle cx="25" cy="25" r="20" stroke="currentColor" stroke-opacity="0.2" stroke-width="4" fill="none"/>
+                <circle cx="25" cy="25" r="20" stroke="#C4552D" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="90 125">
+                    <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.95s" repeatCount="indefinite"/>
+                </circle>
+            </svg>
+            <div id="ty-splash-title" class="ty-title">正在加载糖原社区…</div>
+            <div id="ty-splash-desc" class="ty-desc">首次打开需加载 WebAssembly 运行时，请稍候</div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            function showFatal(title, desc) {
+                const titleEl = document.getElementById('ty-splash-title');
+                const descEl = document.getElementById('ty-splash-desc');
+                const spinner = document.querySelector('.ty-spinner');
+                if (spinner) spinner.style.display = 'none';
+                if (titleEl) titleEl.textContent = title;
+                if (descEl) descEl.textContent = desc;
+            }
+
+            try {
+                const wasmGcProbe = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 95, 1, 120, 0]);
+                const supported = typeof WebAssembly === 'object'
+                    && typeof WebAssembly.validate === 'function'
+                    && WebAssembly.validate(wasmGcProbe);
+                if (!supported) {
+                    showFatal(
+                        '当前浏览器暂不支持 WebAssembly GC',
+                        '请升级至 Chrome 119+、Edge 119+、Firefox 120+ 或 Safari 18.2+ 后重新访问。'
+                    );
+                }
+            } catch (_) {
+                showFatal(
+                    '无法初始化 WebAssembly 运行时',
+                    '请确认浏览器未禁用 WebAssembly，并升级到最新版本后重试。'
+                );
+            }
+
+            window.addEventListener('error', function (e) {
+                const msg = (e && e.message) ? String(e.message) : '';
+                if (msg.indexOf('WebAssembly') !== -1 || msg.indexOf('wasm') !== -1) {
+                    showFatal('WebAssembly 模块加载失败', '请检查网络或确认静态托管服务已为 .wasm 返回 application/wasm MIME 类型。');
+                }
+            });
+
+            if (typeof MutationObserver !== 'undefined') {
+                const observer = new MutationObserver(function () {
+                    if (document.querySelector('canvas')) {
+                        const splash = document.getElementById('ty-splash');
+                        if (splash) splash.remove();
+                        observer.disconnect();
+                    }
+                });
+                observer.observe(document.body, { childList: true, subtree: true });
+            }
+        })();
+    </script>
+    {{kotlin.scripts}}
+</body>
+</html>

@@ -1,0 +1,48 @@
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #FCF8F5;
+    color: #201A17;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+    html, body {
+        background-color: #171210;
+        color: #ECE0DB;
+    }
+}
+
+.ty-splash {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.ty-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    max-width: 360px;
+    text-align: center;
+}
+
+.ty-title {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.ty-desc {
+    font-size: 13px;
+    opacity: 0.72;
+    line-height: 1.5;
+}

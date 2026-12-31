@@ -1,0 +1,8 @@
+{
+  "name": "tangyuan-wasm",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "build/tasks/_webApp_buildWasmJsAppWasmJsRelease",
+    "not_found_handling": "single-page-application"
+  }
+}
